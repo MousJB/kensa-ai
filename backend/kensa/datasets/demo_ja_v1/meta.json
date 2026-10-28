@@ -1,0 +1,16 @@
+{
+  "id": "demo-ja-v1",
+  "name": "Kensa demo corpus (synthetic Japanese business documents)",
+  "version": "1.0.0",
+  "language": "ja",
+  "synthetic": true,
+  "license": "MIT (authored for this project; all organizations, products and addresses are fictional)",
+  "description": "Five synthetic Japanese documents (expense policy, security guideline, printer manual, work rules, office-move notice) with 41 annotated questions, including 7 unanswerable ones. Written for Kensa AI; not taken from any real organization.",
+  "documents": [
+    {"id": "expense_policy", "title": "出張旅費・経費精算規程", "file": "docs/expense_policy.md", "doc_type": "社内規程"},
+    {"id": "security_guideline", "title": "情報セキュリティガイドライン（社員向け）", "file": "docs/security_guideline.md", "doc_type": "ガイドライン"},
+    {"id": "printer_manual", "title": "業務用レーザープリンター KS-200 取扱説明書（抜粋）", "file": "docs/printer_manual.md", "doc_type": "製品マニュアル"},
+    {"id": "work_rules", "title": "就業規則（勤務・休暇編）抜粋", "file": "docs/work_rules.md", "doc_type": "就業規則"},
+    {"id": "office_move_notice", "title": "本社移転のお知らせ", "file": "docs/office_move_notice.md", "doc_type": "社内通知"}
+  ]
+}
