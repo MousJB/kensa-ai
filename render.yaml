@@ -1,0 +1,23 @@
+# Render Blueprint for the public demo (free plan): one Docker web service built from the root Dockerfile.
+# The API serves the dashboard at / and the API at /api. No LLM key is set, so the hosted demo stays offline
+# and free; the stored real-LLM run is shown from docs/results. Storage is ephemeral (reset on each deploy/restart).
+services:
+  - type: web
+    name: kensa-ai-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: KENSA_ALLOW_DELETE
+        value: "false"
+      - key: KENSA_MAX_UPLOAD_BYTES
+        value: "500000"
+      - key: KENSA_MAX_QUESTIONS_PER_RUN
+        value: "100"
+      - key: KENSA_MAX_EXTERNAL_CALLS_PER_RUN
+        value: "0"
+      - key: KENSA_LLM_PROVIDER
+        value: none

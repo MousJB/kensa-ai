@@ -245,9 +245,14 @@ pip install -e ".[llm]"
 export KENSA_LLM_PROVIDER=anthropic KENSA_LLM_MODEL=claude-opus-5-5 KENSA_LLM_API_KEY=...
 # or any OpenAI-compatible endpoint (OpenAI, Azure, vLLM, Ollama, ...)
 export KENSA_LLM_PROVIDER=openai_compatible KENSA_LLM_BASE_URL=https://.../v1 KENSA_LLM_MODEL=... KENSA_LLM_API_KEY=...
+# OpenRouter (any model on openrouter.ai; the billed cost of each call is recorded from usage.cost)
+export KENSA_LLM_PROVIDER=openai_compatible KENSA_LLM_BASE_URL=https://openrouter.ai/api/v1 \
+       KENSA_LLM_MODEL=google/gemini-2.5-flash-lite KENSA_LLM_API_KEY=...
+python -m kensa.cli run --pipelines baseline improved baseline-llm improved-llm --allow-external --out out/
 ```
 
-Then create a custom pipeline with `"generation": {"provider": "llm"}` and tick **Allow sending questions and document text to the configured external provider**
+The presets `baseline-llm` and `improved-llm` keep the retrieval of A and B and let the LLM write the answer.
+You can also create a custom pipeline with `"generation": {"provider": "llm"}` and tick **Allow sending questions and document text to the configured external provider**
 for that run (or pass `--allow-external` to the CLI). Questions and retrieved passages are sent to
 the provider only for runs that opt in; runs that used an external model are labelled in the UI and
 report. Keys are read from the environment and never logged or returned by the API.

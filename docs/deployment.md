@@ -1,8 +1,25 @@
 # Deployment
 
-Kensa has not been deployed anywhere by this project. This page describes how you could deploy it
-yourself. Kensa has **no authentication**: deploy it on a private network, behind an authenticating
+This page describes how to deploy Kensa yourself. Kensa has **no authentication**: deploy it on a private network, behind an authenticating
 reverse proxy (e.g. OAuth2 Proxy, Cloudflare Access, an internal VPN), or locally only.
+
+## Public demo (single container)
+
+The root [`Dockerfile`](../Dockerfile) builds one image for a public, read-mostly demo: the dashboard is
+statically exported (`KENSA_STATIC_EXPORT=1`) and served by the API itself (`KENSA_STATIC_DIR`), so the browser
+calls `/api` on the same origin and no CORS or build-time API URL is needed. On start-up the container loads the
+committed runs from `docs/results/*/results.json` with `python -m kensa.cli import-run`, so visitors see the same
+stored numbers as the repository. Storage is an ephemeral SQLite file, reset on every restart.
+
+```bash
+docker build -t kensa-demo .
+docker run -p 8000:8000 kensa-demo      # http://localhost:8000
+```
+
+[`render.yaml`](../render.yaml) deploys this image on Render's free plan (New → Blueprint → pick the repo).
+The free instance sleeps when idle, so the first request after a pause takes a little while. The blueprint sets
+`KENSA_ALLOW_DELETE=false` (visitors cannot delete the stored runs), `KENSA_MAX_EXTERNAL_CALLS_PER_RUN=0` and no LLM
+key: the hosted demo never calls a paid provider. Visitors can still run new offline evaluations.
 
 ## Components
 
@@ -21,6 +38,8 @@ All variables are listed with placeholders in [`.env.example`](../.env.example).
 | `KENSA_DATABASE_URL` | `sqlite:///./data/kensa.db` (default) or `postgresql+psycopg://USER:PASSWORD@HOST:5432/DB` |
 | `KENSA_VECTOR_STORE` | `memory` (default) or `pgvector` (requires PostgreSQL) |
 | `KENSA_CORS_ORIGINS` | Comma-separated origins allowed to call the API, i.e. the dashboard URL |
+| `KENSA_STATIC_DIR` | Serve a statically exported dashboard from the API at `/` (single-container demo) |
+| `KENSA_ALLOW_DELETE` | `true` (default); `false` makes run/dataset deletion return 403 |
 | `KENSA_ENVIRONMENT` | `development` (default), `production` or `test` (`test` skips logging setup) |
 | `KENSA_MAX_*` | Upload size, questions/pipelines per run, concurrent runs, external calls per run |
 | `KENSA_LLM_*`, `KENSA_EMBEDDING_*` | Optional providers; keys go in your secret store, never in the image |
