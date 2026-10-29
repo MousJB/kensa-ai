@@ -119,3 +119,53 @@ def test_report_refused_for_unfinished_run(client, settings):
     db = client.app.state.db
     row = create_run(db, RunRequest(), settings)
     assert client.get(f"/api/evaluations/{row.id}/report.md").status_code == 409
+
+
+def test_cli_import_run_round_trip(tmp_path, monkeypatch):
+    from kensa.cli import import_run, main
+    from kensa.config import get_settings
+    from kensa.storage.db import Database, ResultRow, RunRow
+
+    monkeypatch.setenv("KENSA_DATABASE_URL", f"sqlite:///{tmp_path}/a.db")
+    get_settings.cache_clear()
+    try:
+        assert main(["run", "--pipelines", "baseline", "--out", str(tmp_path / "out")]) == 0
+    finally:
+        get_settings.cache_clear()
+    payload = json.loads((tmp_path / "out" / "results.json").read_text(encoding="utf-8"))
+    db = Database(f"sqlite:///{tmp_path}/b.db")
+    db.create_all()
+    assert "imported" in import_run(db, payload)
+    assert "skipped" in import_run(db, payload)
+    with db.session() as s:
+        run = s.get(RunRow, payload["run"]["id"])
+        assert run is not None and run.summary == payload["run"]["summary"]
+        assert s.query(ResultRow).count() == len(payload["results"])
+
+
+def test_static_dashboard_is_served_when_configured(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from kensa.api.main import create_app
+    from kensa.config import Settings
+
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "index.html").write_text("<p>home</p>", encoding="utf-8")
+    (tmp_path / "runs" / "index.html").write_text("<p>runs</p>", encoding="utf-8")
+    app = create_app(Settings(environment="test", database_url=f"sqlite:///{tmp_path}/k.db", static_dir=str(tmp_path)))
+    with TestClient(app) as c:
+        assert "home" in c.get("/").text
+        assert "runs" in c.get("/runs/").text
+        assert c.get("/api/health").json()["status"] in ("ok", "degraded")
+
+
+def test_deletes_can_be_disabled_for_public_demo(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from kensa.api.main import create_app
+    from kensa.config import Settings
+
+    app = create_app(Settings(environment="test", database_url=f"sqlite:///{tmp_path}/k.db", allow_delete=False))
+    with TestClient(app) as c:
+        assert c.delete("/api/evaluations/whatever").status_code == 403
+        assert c.delete("/api/datasets/whatever").status_code == 403

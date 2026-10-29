@@ -28,12 +28,17 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: str = "INFO"
     log_prompts: bool = False
+    # Directory with the statically exported dashboard (frontend `out/`). When set, the API serves it at /
+    # so one container hosts the whole demo. Unset in the default two-service setup.
+    static_dir: str | None = None
 
     # Cost / abuse safeguards
     max_upload_bytes: int = Field(default=2_000_000, ge=1_000, le=50_000_000)
     max_questions_per_run: int = Field(default=500, ge=1, le=10_000)
     max_pipelines_per_run: int = Field(default=4, ge=1, le=8)
     max_concurrent_runs: int = Field(default=1, ge=1, le=8)
+    # False on the public demo so visitors cannot delete the stored benchmark runs.
+    allow_delete: bool = True
     max_external_calls_per_run: int = Field(default=100, ge=0, le=10_000)
 
     # Optional LLM provider (never used unless a run explicitly opts in)

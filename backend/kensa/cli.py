@@ -2,6 +2,7 @@
 
     init-db                         create tables
     run [--pipelines a b] [--out d] run an evaluation synchronously and write a report
+    import-run results.json [...]   load stored runs (results.json from `run --out`) into the database
     presets                         list pipeline presets
 """
 
@@ -10,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -33,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--label", default=None)
     run.add_argument("--out", default=None, help="directory for report.md, results.csv, results.json")
     run.add_argument("--allow-external", action="store_true")
+    imp = sub.add_parser("import-run")
+    imp.add_argument("files", nargs="+", help="results.json files written by `run --out`")
     args = ap.parse_args(argv)
 
     settings = get_settings()
@@ -40,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     db.create_all()
     if args.cmd == "init-db":
         print("tables created")
+        return 0
+    if args.cmd == "import-run":
+        for f in args.files:
+            print(import_run(db, json.loads(Path(f).read_text(encoding="utf-8"))))
         return 0
     if args.cmd == "presets":
         for p in PRESETS.values():
@@ -77,6 +85,29 @@ def main(argv: list[str] | None = None) -> int:
                                           encoding="utf-8")
         print(f"wrote {out}/report.md, results.csv, results.json")
     return 0
+
+
+def _dt(v: str | None) -> datetime | None:
+    return datetime.fromisoformat(v) if v else None
+
+
+def import_run(db: Database, payload: dict) -> str:
+    """Insert a completed run exactly as exported (same id, fingerprint, scores). Skips runs already present."""
+    run, results = payload["run"], payload["results"]
+    with db.session() as s:
+        if s.get(RunRow, run["id"]) is not None:
+            return f"run {run['id']} already present, skipped"
+        s.add(RunRow(id=run["id"], label=run["label"], status=run["status"], created_at=_dt(run["created_at"]),
+                     started_at=_dt(run["started_at"]), finished_at=_dt(run["finished_at"]),
+                     dataset_id=run["dataset_id"], dataset_version=run["dataset_version"],
+                     dataset_hash=run["dataset_hash"], fingerprint=run["fingerprint"], pipelines=run["pipelines"],
+                     settings=run["settings"], summary=run["summary"], progress=run["progress"], total=run["total"],
+                     duration_ms=run["duration_ms"], error=run["error"]))
+        s.flush()
+        s.add_all(ResultRow(run_id=run["id"], pipeline_id=r["pipeline_id"], question_id=r["question_id"],
+                            primary_error=r["primary_error"], answer_correct=bool(r["scores"]["answer_correct"]),
+                            data=r) for r in results)
+    return f"run {run['id']} imported ({len(results)} results)"
 
 
 if __name__ == "__main__":

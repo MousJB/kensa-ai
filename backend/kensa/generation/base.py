@@ -38,6 +38,7 @@ class GenerationResult(BaseModel):
     source_chunk_ids: list[str] = Field(default_factory=list)
     input_tokens: int | None = None
     output_tokens: int | None = None
+    cost_usd: float | None = None  # billed cost reported by the provider (e.g. OpenRouter usage.cost)
     error: str | None = None
 
 

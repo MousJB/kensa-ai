@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from kensa import __version__
@@ -77,6 +78,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for r in (system.router, datasets.router, evaluations.router):
         app.include_router(r, prefix="/api")
+    if settings.static_dir:
+        # Mounted last so /api, /docs and /openapi.json keep priority.
+        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="dashboard")
     return app
 
 

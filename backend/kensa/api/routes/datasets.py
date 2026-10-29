@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from kensa.api.deps import get_app_settings, get_db
+from kensa.api.deps import get_app_settings, get_db, require_deletes_allowed
 from kensa.config import Settings
 from kensa.data.builtin import builtin_datasets
 from kensa.data.schema import Dataset, parse_dataset_bytes, resolve_evidence
@@ -121,7 +121,8 @@ async def import_dataset(file: UploadFile, db: Database = Depends(get_db),
     return ValidationReport(valid=True, errors=[], warnings=warnings, dataset=_summary(ds, False))
 
 
-@router.delete("/{dataset_id}", status_code=204, summary="Delete an imported dataset")
+@router.delete("/{dataset_id}", status_code=204, summary="Delete an imported dataset",
+               dependencies=[Depends(require_deletes_allowed)])
 def delete_dataset(dataset_id: str, db: Database = Depends(get_db)) -> None:
     if dataset_id in builtin_datasets():
         raise HTTPException(400, "Built-in datasets cannot be deleted.")

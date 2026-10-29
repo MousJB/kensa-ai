@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy import func, select
 
-from kensa.api.deps import get_app_settings, get_db, iso_utc, run_to_dict
+from kensa.api.deps import get_app_settings, get_db, iso_utc, require_deletes_allowed, run_to_dict
 from kensa.config import Settings
 from kensa.data.schema import resolve_evidence
 from kensa.evaluation.export import build_report, results_to_csv
@@ -57,7 +57,8 @@ def get_evaluation(run_id: str, db: Database = Depends(get_db)) -> dict[str, Any
     return run_to_dict(_run_or_404(db, run_id))
 
 
-@router.delete("/evaluations/{run_id}", status_code=204, summary="Delete a finished run and its results")
+@router.delete("/evaluations/{run_id}", status_code=204, summary="Delete a finished run and its results",
+               dependencies=[Depends(require_deletes_allowed)])
 def delete_evaluation(run_id: str, db: Database = Depends(get_db)) -> None:
     run = _run_or_404(db, run_id)
     if run.status in ("queued", "running"):

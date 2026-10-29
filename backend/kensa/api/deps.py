@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from kensa.config import Settings
 from kensa.storage.db import Database, RunRow
@@ -15,6 +15,11 @@ def get_db(request: Request) -> Database:
 
 def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings  # type: ignore[no-any-return]
+
+
+def require_deletes_allowed(request: Request) -> None:
+    if not request.app.state.settings.allow_delete:
+        raise HTTPException(status_code=403, detail="Deleting is disabled on this instance (KENSA_ALLOW_DELETE=false).")
 
 
 def iso_utc(dt: datetime | None) -> str | None:

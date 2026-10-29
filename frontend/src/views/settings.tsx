@@ -35,7 +35,7 @@ export function SettingsView() {
         <div className="flex flex-col gap-6">
           <Card title="API">
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              <dt className="text-muted">Base URL</dt><dd className="break-all font-mono text-xs">{API_BASE}</dd>
+              <dt className="text-muted">Base URL</dt><dd className="break-all font-mono text-xs">{API_BASE || "same origin as this page"}</dd>
               <dt className="text-muted">Status</dt><dd>{health.data ? <Badge tone={health.data.status === "ok" ? "good" : "bad"}>{health.data.status}</Badge> : health.error ? <Badge tone="bad">unreachable</Badge> : "…"}</dd>
               <dt className="text-muted">Version</dt><dd>{health.data?.version ?? "—"}</dd>
               <dt className="text-muted">Database</dt><dd>{health.data?.database ?? "—"}</dd>

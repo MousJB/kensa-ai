@@ -120,5 +120,14 @@ PRESETS: dict[str, PipelineConfig] = {
         _variant(IMPROVED, id="improved-no-abstain", name="B without abstention",
                  description="Pipeline B that always answers (isolates the abstention trade-off).",
                  generation=GenerationConfig(abstain=False, citation_mode="source_chunk")),
+        # Real-LLM variants: same retrieval as A / B, answer written by the configured LLM provider.
+        # They only run when KENSA_LLM_* is set and the run opts in to external providers.
+        _variant(BASELINE, id="baseline-llm", name="A + LLM answer",
+                 description="Baseline retrieval; the configured LLM writes the answer (no abstention rule).",
+                 generation=GenerationConfig(provider="llm", abstain=False, citation_mode="all_context")),
+        _variant(IMPROVED, id="improved-llm", name="B + LLM answer",
+                 description="Pipeline B retrieval; the configured LLM writes the answer, cites C-labels, "
+                             "and is told to abstain when the context has no evidence.",
+                 generation=GenerationConfig(provider="llm", abstain=True, citation_mode="source_chunk")),
     ]
 }

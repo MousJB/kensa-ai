@@ -86,6 +86,33 @@ def test_openai_compatible_generator_success_and_usage():
     assert r.output.citations == ["c1"]
 
 
+def test_openrouter_requests_usage_and_records_billed_cost():
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        assert body["usage"] == {"include": True} and body["temperature"] == 0
+        assert req.headers["authorization"] == "Bearer sk-test"
+        return httpx.Response(200, json={
+            "model": "google/test-model",
+            "choices": [{"message": {"content": '{"answer": "14,000円", "citations": ["C1"], "abstained": false}'}}],
+            "usage": {"prompt_tokens": 300, "completion_tokens": 20, "cost": 0.0000375},
+        })
+    g = OpenAICompatibleGenerator("https://openrouter.ai/api/v1", "google/test-model", "sk-test",
+                                  transport=httpx.MockTransport(handler))
+    r = g.generate("課長の上限は？", analyze_query("課長の上限は？", CFG, False), CTX,
+                   GenerationConfig(citation_mode="source_chunk"), lambda t: t)
+    assert r.error is None and r.provider == "openrouter"
+    assert r.cost_usd == pytest.approx(0.0000375)
+
+
+def test_non_openrouter_endpoint_gets_no_openrouter_fields():
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert "usage" not in json.loads(req.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "x", "citations": [], "abstained": false}'}}]})
+    g = OpenAICompatibleGenerator("http://llm.test/v1", "m", None, transport=httpx.MockTransport(handler))
+    r = g.generate("q", analyze_query("q", CFG, False), CTX, GenerationConfig(), lambda t: t)
+    assert r.provider == "openai_compatible" and r.cost_usd is None
+
+
 def test_openai_compatible_generator_unavailable_is_recorded_not_raised():
     def handler(req):
         raise httpx.ConnectError("connection refused")

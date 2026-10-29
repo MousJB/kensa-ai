@@ -78,9 +78,12 @@ class OpenAICompatibleGenerator:
     external = True
 
     def __init__(self, base_url: str, model: str, api_key: str | None, timeout_s: float = 60.0,
-                 transport: httpx.BaseTransport | None = None):
+                 transport: httpx.BaseTransport | None = None, max_tokens: int = 1024):
         self.name = f"openai-compatible:{model}"
         self.base_url = base_url.rstrip("/")
+        # OpenRouter reports the billed cost per request in usage.cost; use it instead of a price table.
+        self.is_openrouter = "openrouter.ai" in self.base_url
+        self.max_tokens = max_tokens
         self.model = model
         self.api_key = api_key
         self.timeout_s = timeout_s
@@ -89,16 +92,22 @@ class OpenAICompatibleGenerator:
     def generate(self, question: str, query: AnalyzedQuery, context: list[Chunk],
                  cfg: GenerationConfig, normalize_fn: Callable[[str], str]) -> GenerationResult:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
-        body = {
+        body: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": build_prompt(question, context, cfg)},
             ],
             "response_format": {"type": "json_object"},
+            "temperature": 0,
+            "max_tokens": self.max_tokens,
         }
+        if self.is_openrouter:
+            body["usage"] = {"include": True}
+            headers["X-Title"] = "Kensa AI"
         base = GenerationResult(output=StructuredAnswer(answer="", abstained=False),
-                                provider="openai_compatible", model=self.model, is_mock=False)
+                                provider="openrouter" if self.is_openrouter else "openai_compatible",
+                                model=self.model, is_mock=False)
         try:
             with httpx.Client(timeout=self.timeout_s, transport=self.transport) as client:
                 r = client.post(f"{self.base_url}/chat/completions", json=body, headers=headers)
@@ -109,6 +118,8 @@ class OpenAICompatibleGenerator:
         usage = data.get("usage") or {}
         base.input_tokens = usage.get("prompt_tokens")
         base.output_tokens = usage.get("completion_tokens")
+        if isinstance(usage.get("cost"), int | float):
+            base.cost_usd = float(usage["cost"])
         base.model = data.get("model", self.model)
         raw = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
         try:

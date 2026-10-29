@@ -76,6 +76,13 @@ def build_report(run: dict[str, Any], results: list[dict[str, Any]], dataset: di
           "*extractive demo generator* (rule-based sentence selection, **not an LLM**). Retrieval, metrics and "
           "error analysis are real code paths; answer-quality numbers describe the extractive generator only.")
         a("")
+    real = [p for p in pids if not S[p]["is_mock"]]
+    if real:
+        a("> **Real LLM.** Pipelines " + ", ".join(f"`{p}` ({S[p]['provider']}: `{S[p]['model']}`)" for p in real)
+          + " called an external LLM. Their answers, token counts and costs are as reported by the provider"
+          + (" (" + ", ".join(f"`{p}`: {S[p]['provider_errors']} failed calls" for p in real if S[p]["provider_errors"]) + ")"
+             if any(S[p]["provider_errors"] for p in real) else "") + ".")
+        a("")
     a("## 1. Dataset")
     a("")
     a(f"- **{dataset['name']}** (`{dataset['id']}` v{dataset['version']}, content hash `{run['dataset_hash']}`)")
@@ -99,7 +106,7 @@ def build_report(run: dict[str, Any], results: list[dict[str, Any]], dataset: di
         a(f"- Rerank: {'query-coverage heuristic' if p['rerank']['enabled'] else 'off'}"
           + (f", context selection ≥ {p['rerank']['min_relative_score']}× best" if p["rerank"]["enabled"] else ""))
         g = p["generation"]
-        a(f"- Generation: {run['settings']['generators'].get(p['id'])}, abstention={'on (threshold ' + str(g['min_evidence_score']) + ')' if g['abstain'] else 'off'}, citations={g['citation_mode']}")
+        a(f"- Generation: {run['settings']['generators'].get(p['id'])}, abstention={('on (instructed in prompt)' if g['provider'] == 'llm' else 'on (threshold ' + str(g['min_evidence_score']) + ')') if g['abstain'] else 'off'}, citations={g['citation_mode']}")
         a("")
     a(f"Embedder: `{run['settings']['embedder']}` · Vector store: `{run['settings']['vector_store']}` · "
       f"Kensa version: `{run['settings']['kensa_version']}`")
@@ -182,17 +189,19 @@ def build_report(run: dict[str, Any], results: list[dict[str, Any]], dataset: di
         a("")
     a("## 6. Latency and cost")
     a("")
-    a("| Pipeline | index build | mean | p50 | p95 | max | tokens in/out | cost / query |")
-    a("|---|---|---|---|---|---|---|---|")
+    a("| Pipeline | index build | mean | p50 | p95 | max | tokens in/out | cost / query | total cost |")
+    a("|---|---|---|---|---|---|---|---|---|")
     for p in pids:
         lat = S[p]["latency"]
         tok = "N/A" if S[p]["input_tokens"] is None else f"{S[p]['input_tokens']}/{S[p]['output_tokens']}"
         cost = "N/A" if S[p]["cost_per_query_usd"] is None else f"${S[p]['cost_per_query_usd']:.6f}"
-        a(f"| `{p}` | {_ms(S[p]['index_ms'])} | {_ms(lat['mean_ms'])} | {_ms(lat['p50_ms'])} | {_ms(lat['p95_ms'])} | {_ms(lat['max_ms'])} | {tok} | {cost} |")
+        total = "N/A" if S[p].get("total_cost_usd") is None else f"${S[p]['total_cost_usd']:.6f}"
+        a(f"| `{p}` | {_ms(S[p]['index_ms'])} | {_ms(lat['mean_ms'])} | {_ms(lat['p50_ms'])} | {_ms(lat['p95_ms'])} | {_ms(lat['max_ms'])} | {tok} | {cost} | {total} |")
     a("")
     a("Latency is wall-clock time measured in-process on the machine that ran the evaluation (single run, no warm-up "
       "repetitions beyond loading the tokenizer dictionary). p50 needs ≥ 5 samples and p95 ≥ 20, otherwise N/A. "
-      "Token usage and cost are N/A unless a real provider reported usage and prices were configured.")
+      "Token usage and cost are N/A unless a real provider reported them (OpenRouter returns the billed cost per "
+      "request) or prices were configured. LLM latency includes the network round trip to the provider.")
     a("")
     a("## 7. Limitations")
     a("")

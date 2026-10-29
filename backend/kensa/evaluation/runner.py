@@ -243,8 +243,8 @@ def evaluate_question(run_id: str, pipe: RagPipeline, ds: Dataset, qid: str, set
         f, details = M.faithfulness(gen.output.answer, context_texts)
         sc["faithfulness"], sc["faithfulness_details"] = f, details
 
-    cost = None
-    if (gen.input_tokens is not None and gen.output_tokens is not None
+    cost = gen.cost_usd
+    if (cost is None and gen.input_tokens is not None and gen.output_tokens is not None
             and settings.llm_input_price_per_mtok is not None and settings.llm_output_price_per_mtok is not None):
         cost = (gen.input_tokens * settings.llm_input_price_per_mtok
                 + gen.output_tokens * settings.llm_output_price_per_mtok) / 1e6
