@@ -284,7 +284,6 @@ report. Keys are read from the environment and never logged or returned by the A
 | [docs/deployment.md](docs/deployment.md) | Environment variables, database, deployment, health checks |
 | [docs/report-template.md](docs/report-template.md) | Technical report template |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow |
-| [career/](career/) | Demo script, portfolio description, CV bullet and outreach templates |
 
 ## License
 
